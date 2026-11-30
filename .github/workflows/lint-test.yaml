@@ -62,6 +62,8 @@ jobs:
   # tagged); scripts/sync-omjob-crds.sh rewrites it.
   omjob-crds:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v5
