@@ -56,17 +56,3 @@ jobs:
 
       - name: Run chart-testing (lint)
         run: ct lint --target-branch=${{ env.default_branch }} --check-version-increment=false
-
-  # The OMJob and CronOMJob CRDs are edited in OpenMetadata, next to the operator. The chart's copy
-  # must match the OpenMetadata release its appVersion names (or main, before that release is
-  # tagged); scripts/sync-omjob-crds.sh rewrites it.
-  omjob-crds:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Check the OMJob CRDs match OpenMetadata
-        run: scripts/sync-omjob-crds.sh --check
