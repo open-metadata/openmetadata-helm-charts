@@ -37,8 +37,17 @@ keep_copy() {
   exit 0
 }
 
+# Succeeds when OpenMetadata has the ref and fails when it does not. git ls-remote exits 2 for a
+# missing ref; any other failure means GitHub could not be asked, so the run stops rather than
+# taking it for a missing ref and keeping the chart's copy.
 ref_exists() {
-  git ls-remote --exit-code "https://github.com/${repo}.git" "$1" >/dev/null
+  local status=0
+  git ls-remote --exit-code "https://github.com/${repo}.git" "$1" >/dev/null || status=$?
+  if [[ "$status" != "0" && "$status" != "2" ]]; then
+    echo "::error::could not list $1 in ${repo} (git ls-remote exited ${status})" >&2
+    exit 1
+  fi
+  [[ "$status" == "0" ]]
 }
 
 # Sets ref to the OpenMetadata release line the chart's appVersion names.
@@ -57,15 +66,15 @@ resolve_ref() {
   fi
 }
 
-# Prints the HTTP status of a file at the ref; fails on anything but 200 or 404.
-http_status() {
-  local status
-  status="$(curl -sSL -o "$2" -w '%{http_code}' "https://raw.githubusercontent.com/${repo}/${ref}/$1")"
+# Downloads a file at the ref into $2 and sets status to its HTTP status, stopping the run on
+# anything but 200 or 404. It sets a variable instead of printing because an exit inside $(...)
+# ends only that subshell, and the run would go on to copy an error page over the chart's CRDs.
+fetch() {
+  status="$(curl -sSL -o "$2" -w '%{http_code}' "https://raw.githubusercontent.com/${repo}/${ref}/$1")" || true
   if [[ "$status" != "200" && "$status" != "404" ]]; then
-    echo "::error::fetching $1 at ${ref} returned HTTP ${status}" >&2
+    echo "::error::could not fetch $1 at OpenMetadata ${ref} (HTTP ${status})" >&2
     exit 1
   fi
-  echo "$status"
 }
 
 ref="${1:-}"
@@ -75,13 +84,15 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-if [[ "$(http_status "$marker" /dev/null)" == "404" ]]; then
+fetch "$marker" /dev/null
+if [[ "$status" == "404" ]]; then
   keep_copy "OpenMetadata ${ref} predates its CRDs being the source."
 fi
 
 drift=false
 for crd in omjob-crd.yaml cronomjob-crd.yaml; do
-  if [[ "$(http_status "${crd_path}/${crd}" "$tmp/$crd")" == "404" ]]; then
+  fetch "${crd_path}/${crd}" "$tmp/$crd"
+  if [[ "$status" == "404" ]]; then
     echo "::error::${crd_path}/${crd} is missing at OpenMetadata ${ref}" >&2
     exit 1
   fi

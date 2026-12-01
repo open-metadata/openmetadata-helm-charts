@@ -1,9 +1,10 @@
 name: OMJob CRDs
 
 # The OMJob and CronOMJob CRDs are edited in OpenMetadata, next to the operator. The chart's copy
-# must match the OpenMetadata release its appVersion names (or main, before that release is
-# tagged). Runs only when the copy, the files that load it, the sync script or the appVersion
-# change, so an unrelated PR never fails because of a CRD change in OpenMetadata.
+# must match the OpenMetadata release its appVersion names (or that release line's branch, such as
+# 2.1, before the release is tagged). Runs only when the copy, the files that load it, the sync
+# script or the appVersion change, so an unrelated PR never fails because of a CRD change in
+# OpenMetadata.
 on:
   pull_request:
     paths:
