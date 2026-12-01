@@ -57,6 +57,11 @@ spec:
               mountPath: /custom-config
               readOnly: true
           {{- end }}
+          {{- if include "OpenMetadata.jwtKeysSecretEnabled" . }}
+            - name: jwt-keys
+              mountPath: /jwt-keys
+              readOnly: true
+          {{- end }}
         {{- with .Values.resources }}
         resources:
           {{- toYaml . | nindent 10 }}
@@ -130,6 +135,18 @@ spec:
           configMap:
             name: {{ include "OpenMetadata.fullname" . }}-ingestion-config
       {{- end }}
+      {{- if include "OpenMetadata.jwtKeysSecretEnabled" . }}
+      {{- with .Values.openmetadata.config.jwtTokenConfiguration.keysSecret }}
+        - name: jwt-keys
+          secret:
+            secretName: {{ .secretRef }}
+            items:
+              - key: {{ .publicKeySecretKey | default "public_key.der" }}
+                path: public_key.der
+              - key: {{ .privateKeySecretKey | default "private_key.der" }}
+                path: private_key.der
+      {{- end }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           {{- with .Values.securityContext }}
@@ -145,6 +162,11 @@ spec:
           {{- if (((.Values.openmetadata.config.pipelineServiceClientConfig).argoWorkflows).customConfig).enabled }}
             - name: custom-config
               mountPath: /custom-config
+              readOnly: true
+          {{- end }}
+          {{- if include "OpenMetadata.jwtKeysSecretEnabled" . }}
+            - name: jwt-keys
+              mountPath: /jwt-keys
               readOnly: true
           {{- end }}
           ports:

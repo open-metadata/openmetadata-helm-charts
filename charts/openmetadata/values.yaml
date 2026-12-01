@@ -315,6 +315,15 @@ openmetadata:
       rsapublicKeyFilePath: "./conf/public_key.der"
       # File Path on Airflow Container
       rsaprivateKeyFilePath: "./conf/private_key.der"
+      # Use JWT RSA keys from an existing Kubernetes Secret instead of the ones bundled in the image.
+      # When secretRef is set, the secret is mounted at /jwt-keys in the server and migrations containers,
+      # and rsapublicKeyFilePath / rsaprivateKeyFilePath are overridden to point to the mounted files.
+      keysSecret:
+        secretRef: ""
+        # Key in the secret holding the DER-encoded public key
+        publicKeySecretKey: "public_key.der"
+        # Key in the secret holding the DER-encoded private key
+        privateKeySecretKey: "private_key.der"
       jwtissuer: "open-metadata.org"
       keyId: "Gb389a-9f76-gdjs-a92j-0242bk94356"
     fernetkey:

@@ -1286,6 +1286,21 @@
                 "keyId": {
                   "type": "string"
                 },
+                "keysSecret": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "secretRef": {
+                      "type": "string"
+                    },
+                    "publicKeySecretKey": {
+                      "type": "string"
+                    },
+                    "privateKeySecretKey": {
+                      "type": "string"
+                    }
+                  }
+                },
                 "rsaprivateKeyFilePath": {
                   "type": "string"
                 },

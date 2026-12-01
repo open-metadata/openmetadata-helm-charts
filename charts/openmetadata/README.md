@@ -233,6 +233,9 @@ By default `backendTrafficPolicy` targets this chart's own `HTTPRoute` and `clie
 | openmetadata.config.jwtTokenConfiguration.enabled | bool | `true` | |
 | openmetadata.config.jwtTokenConfiguration.rsapublicKeyFilePath | string | `./conf/public_key.der` | RSA_PUBLIC_KEY_FILE_PATH |
 | openmetadata.config.jwtTokenConfiguration.rsaprivateKeyFilePath | string | `./conf/private_key.der` | RSA_PRIVATE_KEY_FILE_PATH |
+| openmetadata.config.jwtTokenConfiguration.keysSecret.secretRef | string | `""` | Existing secret with the JWT RSA keys, mounted at `/jwt-keys` (overrides the key file paths) |
+| openmetadata.config.jwtTokenConfiguration.keysSecret.publicKeySecretKey | string | `public_key.der` | |
+| openmetadata.config.jwtTokenConfiguration.keysSecret.privateKeySecretKey | string | `private_key.der` | |
 | openmetadata.config.jwtTokenConfiguration.jwtissuer | string | `open-metadata.org` | JWT_ISSUER |
 | openmetadata.config.jwtTokenConfiguration.keyId | string | `Gb389a-9f76-gdjs-a92j-0242bk94356` | JWT_KEY_ID |
 | openmetadata.config.logLevel | string | `INFO` | LOG_LEVEL |
