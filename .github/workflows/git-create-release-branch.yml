@@ -80,10 +80,11 @@ jobs:
           grep -q "^version: \"${NEW_VERSION}\"\$" "$f" || { echo "::error::version not updated in $f"; exit 1; }
         done
     # The OMJob CRDs come from OpenMetadata, next to the operator: copy them from the release the
-    # new appVersion names (or OpenMetadata main before it is tagged), so the release ships the
-    # CRDs that release's operator was built and tested with.
+    # new appVersion names, so the release ships the CRDs that release's operator was built and
+    # tested with. Before OpenMetadata tags that release the chart keeps its copy, and the run
+    # summary says so; the release PR's CRD check compares it again.
     - name: Copy the OMJob CRDs from OpenMetadata
-      run: scripts/sync-omjob-crds.sh
+      run: scripts/sync-omjob-crds.sh --release
     - name: Commit version bump
       if: ${{ inputs.mode == 'commit-version-bump' }}
       env:
