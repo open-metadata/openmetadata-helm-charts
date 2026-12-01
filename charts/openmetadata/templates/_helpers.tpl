@@ -434,3 +434,14 @@ Build the OpenMetadata Deploy Pipelines Command using reindexConfig */}}
   - "/opt/openmetadata/bootstrap/openmetadata-ops.sh reindex {{ default "" .Values.openmetadata.config.reindexConfig.additionalArgs }}"
   {{- end }}
 {{- end }}
+
+{{/*
+Returns "true" when JWT RSA keys should be mounted from an existing secret at /jwt-keys
+*/}}
+{{- define "OpenMetadata.jwtKeysSecretEnabled" -}}
+{{- with .Values.openmetadata.config.jwtTokenConfiguration -}}
+{{- if and .enabled (.keysSecret).secretRef -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end -}}
