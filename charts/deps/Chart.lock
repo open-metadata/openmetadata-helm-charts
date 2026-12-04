@@ -7,9 +7,9 @@ dependencies:
   version: 1.19.0
 - name: opensearch
   repository: https://opensearch-project.github.io/helm-charts/
-  version: 3.5.0
+  version: 3.11.0
 - name: fuseki
   repository: ""
   version: 0.1.0
-digest: sha256:69401db798922df32cdddd1d5b5aee88fc1484cf02d3ec54ea1ebea1a18e6c87
-generated: "2026-11-19T12:47:55.962301+05:30"
+digest: sha256:79cda61acbfa2661e3ed450b4d390fd369f4cdfaf133486d18875ff6123aea8f
+generated: "2026-12-04T18:17:44.80699+05:30"
