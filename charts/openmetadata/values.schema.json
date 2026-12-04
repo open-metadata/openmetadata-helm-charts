@@ -2207,7 +2207,7 @@
             },
             "watchNamespaces": {
               "type": "string",
-              "description": "Namespaces to watch for OMJob resources. Use 'ALL' for all namespaces or comma-separated list"
+              "description": "Namespaces to watch for OMJob resources. A comma-separated list renders namespaced RBAC; 'ALL' or an empty value watches every namespace and renders cluster-scoped RBAC"
             },
             "pollingIntervalSeconds": {
               "type": "string",
