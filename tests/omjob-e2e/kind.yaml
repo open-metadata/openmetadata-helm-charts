@@ -1,0 +1,8 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+# Single node is enough; the test asserts on API objects and pod outcomes, not
+# on scheduling. Nothing node-specific is required - OpenSearch's
+# vm.max_map_count is raised by a privileged init container in deps.yaml so the
+# fixture also runs on a cluster whose kubelet flags you do not control.
+nodes:
+  - role: control-plane

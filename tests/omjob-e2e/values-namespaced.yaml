@@ -1,0 +1,6 @@
+# watchNamespaces names the release namespace, so the operator's RBAC should
+# render entirely as Role/RoleBinding and the release should create NO
+# cluster-scoped object other than the two CRDs.
+omjobOperator:
+  env:
+    watchNamespaces: "__NS__"

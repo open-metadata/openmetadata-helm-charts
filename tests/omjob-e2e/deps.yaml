@@ -1,0 +1,144 @@
+# Postgres twice over: the OpenMetadata backend, and a second database used as
+# the ingestion SOURCE. Deliberately not SQL Server or MySQL - a source image
+# that needs a licence accepted (ACCEPT_EULA) does not belong in this project's
+# CI, and the connector path under test is the same shape either way.
+apiVersion: v1
+kind: Secret
+metadata: { name: e2e-db, namespace: __NS__ }
+stringData:
+  password: __DB_PASSWORD__
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: e2e-seed, namespace: __NS__ }
+data:
+  seed.sql: |
+    CREATE DATABASE salesdemo;
+    \connect salesdemo
+    CREATE SCHEMA IF NOT EXISTS sales;
+    CREATE TABLE sales.customer (
+      customer_id  integer PRIMARY KEY,
+      full_name    varchar(200) NOT NULL,
+      email        varchar(320),
+      created_at   timestamptz  NOT NULL DEFAULT now());
+    CREATE TABLE sales.product (
+      product_id   integer PRIMARY KEY,
+      sku          varchar(40) NOT NULL UNIQUE,
+      name         varchar(200) NOT NULL,
+      unit_price   numeric(12,2) NOT NULL,
+      is_active    boolean NOT NULL DEFAULT true);
+    CREATE TABLE sales.order_line (
+      order_line_id integer PRIMARY KEY,
+      customer_id   integer NOT NULL REFERENCES sales.customer(customer_id),
+      product_id    integer NOT NULL REFERENCES sales.product(product_id),
+      quantity      integer NOT NULL,
+      line_total    numeric(14,2) NOT NULL);
+    CREATE VIEW sales.v_order_summary AS
+      SELECT c.customer_id, c.full_name, count(*) AS line_count, sum(ol.line_total) AS total
+      FROM sales.order_line ol JOIN sales.customer c USING (customer_id)
+      GROUP BY c.customer_id, c.full_name;
+    INSERT INTO sales.customer (customer_id, full_name, email) VALUES
+      (1,'Ada Lovelace','ada@example.test'), (2,'Alan Turing','alan@example.test');
+    INSERT INTO sales.product VALUES (1,'SKU-1','Widget',12.50,true), (2,'SKU-2','Sprocket',3.25,true);
+    INSERT INTO sales.order_line VALUES (1,1,1,10,125.00), (2,2,2,4,13.00);
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: __NS__ }
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: postgres, namespace: __NS__ }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - { name: POSTGRES_USER, value: openmetadata_user }
+            - { name: POSTGRES_DB,   value: openmetadata_db }
+            - { name: PGDATA,        value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: e2e-db, key: password } }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: ["pg_isready","-U","openmetadata_user","-d","openmetadata_db"] }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits:   { cpu: "1",    memory: "1Gi" }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+      volumes: [{ name: data, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: opensearch, namespace: __NS__ }
+spec:
+  selector: { app: opensearch }
+  ports: [{ port: 9200, targetPort: 9200 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: opensearch, namespace: __NS__ }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: opensearch } }
+  template:
+    metadata: { labels: { app: opensearch } }
+    spec:
+      initContainers:
+        # OpenSearch refuses to start below 262144 and the node usually sits at
+        # 65530. Done with a privileged init container rather than a pod
+        # `sysctls:` entry because vm.max_map_count is an UNSAFE sysctl: a pod
+        # asking for it is rejected unless the kubelet was started with
+        # --allowed-unsafe-sysctls, which makes the fixture depend on node
+        # configuration and stop working on any other cluster.
+        - name: raise-max-map-count
+          image: busybox:1.37.0
+          command: ["sh","-c","sysctl -w vm.max_map_count=262144"]
+          securityContext: { privileged: true }
+      containers:
+        - name: opensearch
+          image: opensearchproject/opensearch:3.2.0
+          env:
+            - { name: discovery.type,              value: single-node }
+            - { name: DISABLE_SECURITY_PLUGIN,     value: "true" }
+            - { name: DISABLE_INSTALL_DEMO_CONFIG, value: "true" }
+            - { name: OPENSEARCH_JAVA_OPTS,        value: "-Xms768m -Xmx768m" }
+            - { name: bootstrap.memory_lock,       value: "false" }
+          ports: [{ containerPort: 9200 }]
+          readinessProbe:
+            httpGet: { path: /_cluster/health, port: 9200 }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 40
+          resources:
+            requests: { cpu: "250m", memory: "1Gi" }
+            limits:   { cpu: "2",    memory: "2Gi" }
+          volumeMounts: [{ name: data, mountPath: /usr/share/opensearch/data }]
+      volumes: [{ name: data, emptyDir: {} }]
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: seed-source, namespace: __NS__ }
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: postgres:17-alpine
+          command: ["sh","-c","until pg_isready -h postgres -U openmetadata_user; do sleep 2; done; psql -h postgres -U openmetadata_user -d openmetadata_db -v ON_ERROR_STOP=1 -f /seed/seed.sql"]
+          env:
+            - { name: PGPASSWORD, valueFrom: { secretKeyRef: { name: e2e-db, key: password } } }
+          volumeMounts: [{ name: s, mountPath: /seed }]
+      volumes: [{ name: s, configMap: { name: e2e-seed } }]

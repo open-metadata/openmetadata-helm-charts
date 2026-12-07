@@ -44,3 +44,6 @@ values-openshift-deps.yaml
 values-openshift.yaml
 docs/
 
+
+# OMJob end-to-end check report
+tests/omjob-e2e/out/

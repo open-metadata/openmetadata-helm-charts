@@ -1,0 +1,46 @@
+# Common values for the OMJob end-to-end check. Points the chart at the
+# Postgres and OpenSearch from deps.yaml and turns on k8s-mode pipelines.
+image:
+  tag: "__IMAGE_TAG__"
+  pullPolicy: IfNotPresent
+
+openmetadata:
+  config:
+    database:
+      host: postgres
+      port: 5432
+      driverClass: org.postgresql.Driver
+      dbScheme: postgresql
+      databaseName: openmetadata_db
+      auth:
+        username: openmetadata_user
+        password:
+          secretRef: e2e-db
+          secretKey: password
+    elasticsearch:
+      enabled: true
+      host: opensearch
+      port: 9200
+      scheme: http
+      searchType: opensearch
+    pipelineServiceClientConfig:
+      enabled: true
+      type: "k8s"
+      k8s:
+        useOMJobOperator: true
+        ingestionImage: "docker.getcollate.io/openmetadata/ingestion-base:__INGESTION_TAG__"
+        ttlSecondsAfterFinished: 3600
+        rbac:
+          enabled: true
+
+omjobOperator:
+  enabled: true
+  image:
+    tag: "__IMAGE_TAG__"
+  resources:
+    requests: { cpu: "100m", memory: "256Mi" }
+    limits:   { cpu: "1",    memory: "1Gi" }
+
+resources:
+  requests: { cpu: "500m", memory: "1Gi" }
+  limits:   { cpu: "2",    memory: "3Gi" }
