@@ -1,0 +1,95 @@
+name: OMJob End-to-End Ingestion Check
+
+on:
+  pull_request:
+    paths:
+      - 'charts/openmetadata/**'
+      - 'tests/omjob-e2e/**'
+      - 'scripts/test-omjob-e2e.sh'
+      - '.github/workflows/omjob-e2e.yml'
+  workflow_dispatch:
+    inputs:
+      imageTag:
+        description: 'server + omjob-operator image tag'
+        required: false
+        default: '2.1.1'
+      ingestionTag:
+        description: 'ingestion-base image tag'
+        required: false
+        default: '2.1.1.0'
+
+jobs:
+  omjob-e2e:
+    runs-on: ubuntu-latest
+    # Two full installs, each with a server, OpenSearch, Postgres and an
+    # ingestion run. Image pulls dominate.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          config: tests/omjob-e2e/kind.yaml
+          cluster_name: omjob-e2e
+
+      - name: Run OMJob end-to-end check
+        env:
+          # Not defaulted from the chart on purpose: image.tag and
+          # omjobOperator.image.tag both fall back to .Chart.AppVersion, and an
+          # appVersion with no published image tag makes every pod
+          # ImagePullBackOff - a real failure, but not the one under test here.
+          IMAGE_TAG: ${{ inputs.imageTag || '2.1.1' }}
+          INGESTION_TAG: ${{ inputs.ingestionTag || '2.1.1.0' }}
+        run: bash scripts/test-omjob-e2e.sh
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: |
+          mkdir -p tests/omjob-e2e/out/diag
+          for ns in $(kubectl get ns -o name | grep omjob-e2e | cut -d/ -f2); do
+            kubectl -n "$ns" get all,omjobs,cronomjobs -o wide \
+              > "tests/omjob-e2e/out/diag/$ns-objects.txt" 2>&1 || true
+            kubectl -n "$ns" describe pods \
+              > "tests/omjob-e2e/out/diag/$ns-describe.txt" 2>&1 || true
+            for p in $(kubectl -n "$ns" get pod -o name); do
+              kubectl -n "$ns" logs "${p#pod/}" --all-containers --tail=500 \
+                > "tests/omjob-e2e/out/diag/$ns-${p#pod/}.log" 2>&1 || true
+            done
+          done
+          kubectl get clusterrole,clusterrolebinding -o name | grep -i omjob \
+            > tests/omjob-e2e/out/diag/cluster-rbac.txt 2>&1 || true
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: omjob-e2e-report
+          path: tests/omjob-e2e/out/
+          retention-days: 14
+
+      - name: Publish JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: omjob-e2e-junit
+          path: tests/omjob-e2e/out/report.xml
+          retention-days: 14
+
+      - name: Surface report in job summary
+        if: always()
+        run: |
+          {
+            echo '## OMJob end-to-end ingestion check'
+            echo
+            if [[ -f tests/omjob-e2e/out/report.md ]]; then
+              cat tests/omjob-e2e/out/report.md
+            else
+              echo 'No report produced - the run failed before any scenario completed.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

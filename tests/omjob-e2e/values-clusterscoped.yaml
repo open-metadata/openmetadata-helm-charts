@@ -1,0 +1,7 @@
+# "ALL" is the cluster-wide mode: the operator's RBAC renders as
+# ClusterRole/ClusterRoleBinding. Asserted in this direction too, so a change
+# that namespaces the RBAC unconditionally fails here rather than passing
+# quietly.
+omjobOperator:
+  env:
+    watchNamespaces: "ALL"
