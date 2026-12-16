@@ -846,9 +846,14 @@ omjobOperator:
     # Requeue delay in seconds - delay when requeueing after errors
     requeueDelaySeconds: "30"
     # Namespace watching configuration:
-    # - "ALL" = watch all namespaces (less secure, high resource usage)
-    # - "namespace1,namespace2" = watch specific namespaces (recommended)
-    # - Leave empty for operator's own namespace only
+    # - "namespace1,namespace2" = watch specific namespaces (recommended).
+    #   RBAC renders as a Role/RoleBinding in each listed namespace; no
+    #   cluster-scoped object is created.
+    # - "ALL" = watch all namespaces (less secure, high resource usage).
+    #   RBAC renders as ClusterRole/ClusterRoleBinding.
+    # - Empty is the same as "ALL": the operator watches every namespace and
+    #   the chart renders the cluster-scoped RBAC. It does NOT mean the
+    #   operator's own namespace - set the namespace explicitly for that.
     watchNamespaces: ""
 
   # Schedule the operator pod on selected nodes.

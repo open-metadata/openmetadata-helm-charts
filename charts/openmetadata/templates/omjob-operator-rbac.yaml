@@ -13,16 +13,21 @@ metadata:
 imagePullSecrets:
   {{- toYaml . | nindent 2 }}
 {{- end }}
+{{- if and .Values.omjobOperator.env.watchNamespaces (ne .Values.omjobOperator.env.watchNamespaces "ALL") }}
+{{- $watchNamespaces := splitList "," .Values.omjobOperator.env.watchNamespaces }}
+{{- range $namespace := $watchNamespaces }}
+{{- $trimmedNamespace := trim $namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+kind: Role
 metadata:
-  name: {{ include "OpenMetadata.fullname" . }}-omjob-operator
+  name: {{ include "OpenMetadata.fullname" $ }}-omjob-operator
+  namespace: {{ $trimmedNamespace | quote }}
   labels:
-    {{- include "OpenMetadata.labels" . | nindent 4 }}
+    {{- include "OpenMetadata.labels" $ | nindent 4 }}
     app.kubernetes.io/component: omjob-operator
 rules:
-# OMJob CRD access (cluster-scoped)
+# OMJob custom resource access
 - apiGroups:
   - pipelines.openmetadata.org
   resources:
@@ -43,7 +48,7 @@ rules:
   - get
   - update
   - patch
-# CronOMJob CRD access (cluster-scoped)
+# CronOMJob custom resource access
 - apiGroups:
   - pipelines.openmetadata.org
   resources:
@@ -64,36 +69,6 @@ rules:
   - get
   - update
   - patch
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: {{ include "OpenMetadata.fullname" . }}-omjob-operator
-  labels:
-    {{- include "OpenMetadata.labels" . | nindent 4 }}
-    app.kubernetes.io/component: omjob-operator
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: {{ include "OpenMetadata.fullname" . }}-omjob-operator
-subjects:
-- kind: ServiceAccount
-  name: {{ include "OpenMetadata.fullname" . }}-omjob-operator
-  namespace: {{ .Release.Namespace | quote }}
-{{- if and .Values.omjobOperator.env.watchNamespaces (ne .Values.omjobOperator.env.watchNamespaces "ALL") }}
-{{- $watchNamespaces := splitList "," .Values.omjobOperator.env.watchNamespaces }}
-{{- range $namespace := $watchNamespaces }}
-{{- $trimmedNamespace := trim $namespace }}
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: {{ include "OpenMetadata.fullname" $ }}-omjob-operator
-  namespace: {{ $trimmedNamespace | quote }}
-  labels:
-    {{- include "OpenMetadata.labels" $ | nindent 4 }}
-    app.kubernetes.io/component: omjob-operator
-rules:
 # Pod management in watched namespace
 - apiGroups:
   - ""
@@ -164,6 +139,73 @@ subjects:
   namespace: {{ $.Release.Namespace | quote }}
 {{- end }}
 {{- else }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "OpenMetadata.fullname" . }}-omjob-operator
+  labels:
+    {{- include "OpenMetadata.labels" . | nindent 4 }}
+    app.kubernetes.io/component: omjob-operator
+rules:
+# OMJob custom resource access, cluster-wide
+- apiGroups:
+  - pipelines.openmetadata.org
+  resources:
+  - omjobs
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pipelines.openmetadata.org
+  resources:
+  - omjobs/status
+  verbs:
+  - get
+  - update
+  - patch
+# CronOMJob custom resource access, cluster-wide
+- apiGroups:
+  - pipelines.openmetadata.org
+  resources:
+  - cronomjobs
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pipelines.openmetadata.org
+  resources:
+  - cronomjobs/status
+  verbs:
+  - get
+  - update
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "OpenMetadata.fullname" . }}-omjob-operator
+  labels:
+    {{- include "OpenMetadata.labels" . | nindent 4 }}
+    app.kubernetes.io/component: omjob-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "OpenMetadata.fullname" . }}-omjob-operator
+subjects:
+- kind: ServiceAccount
+  name: {{ include "OpenMetadata.fullname" . }}-omjob-operator
+  namespace: {{ .Release.Namespace | quote }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
