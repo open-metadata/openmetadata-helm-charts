@@ -138,6 +138,45 @@ securityContext:
   fsGroup: 1000
 ```
 
+### Namespace-scoped installs
+
+By default the chart installs the OMJob and CronOMJob CRDs and the operator watches every
+namespace. To install with namespace rights only:
+
+1. A cluster admin installs the two CRDs once, from the chart version you deploy:
+
+   ```bash
+   helm template openmetadata open-metadata/openmetadata --version <chart-version> \
+     --set omjobOperator.enabled=true \
+     --show-only templates/omjob-crd.yaml --show-only templates/cronomjob-crd.yaml \
+     | kubectl apply -f -
+   ```
+
+   Repeat this on chart upgrades, since a new version can change the CRDs.
+
+2. Install the chart with the CRDs skipped and the operator limited to the namespaces it should
+   watch (comma-separated):
+
+   ```yaml
+   omjobOperator:
+     enabled: true
+     installCRDs: false
+     env:
+       watchNamespaces: "openmetadata"
+   ```
+
+   The operator then gets a namespaced `Role` and `RoleBinding` in each listed namespace instead
+   of cluster-wide RBAC.
+
+`installCRDs: false` on a release that already installed the CRDs makes Helm delete them on the
+next upgrade, and Kubernetes then deletes every OMJob and CronOMJob in the cluster. To hand an
+existing release's CRDs over to separate management, first stop Helm from deleting them:
+
+```bash
+kubectl annotate crd omjobs.pipelines.openmetadata.org cronomjobs.pipelines.openmetadata.org \
+  helm.sh/resource-policy=keep
+```
+
 ## Troubleshooting
 
 ### OMJob stuck in Running state

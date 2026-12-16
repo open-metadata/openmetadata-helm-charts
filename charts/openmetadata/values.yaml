@@ -816,6 +816,13 @@ hpa:
 omjobOperator:
   enabled: false  # Set to true to install OMJob CRD and operator
 
+  # Render the OMJob and CronOMJob CRDs. CRDs are cluster-scoped, so installing them needs
+  # cluster-admin rights. Set to false when a cluster admin installs them separately, e.g. for a
+  # namespace-only install together with env.watchNamespaces. Switching an existing release to
+  # false makes Helm delete the CRDs, and with them every OMJob and CronOMJob in the cluster:
+  # see OMJOB_OPERATOR.md before changing it on an upgrade.
+  installCRDs: true
+
   # Image pull secrets for operator/ingestion service accounts and operator pod
   imagePullSecrets: []
 

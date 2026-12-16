@@ -3,6 +3,6 @@
   it is edited next to the operator. Do not edit files/omjob-operator/omjob-crd.yaml by hand: run
   scripts/sync-omjob-crds.sh. CI fails when the copy differs from OpenMetadata.
 */ -}}
-{{- if .Values.omjobOperator.enabled }}
+{{- if and .Values.omjobOperator.enabled .Values.omjobOperator.installCRDs }}
 {{ .Files.Get "files/omjob-operator/omjob-crd.yaml" }}
 {{- end }}
