@@ -2129,6 +2129,10 @@
         "enabled": {
           "type": "boolean"
         },
+        "installCRDs": {
+          "type": "boolean",
+          "description": "Render the OMJob and CronOMJob CRDs. Set to false when a cluster admin installs them separately."
+        },
         "imagePullSecrets": {
           "type": "array",
           "items": {
