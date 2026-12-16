@@ -3,6 +3,11 @@
   it is edited next to the operator. Do not edit files/omjob-operator/omjob-crd.yaml by hand: run
   scripts/sync-omjob-crds.sh. CI fails when the copy differs from OpenMetadata.
 */ -}}
-{{- if and .Values.omjobOperator.enabled .Values.omjobOperator.installCRDs }}
+{{- /*
+  Skipped only when installCRDs is explicitly false. `helm upgrade --reuse-values` keeps the old
+  release's values, which have no installCRDs key, and dropping the CRDs there would make Helm
+  delete them along with every OMJob and CronOMJob.
+*/ -}}
+{{- if and .Values.omjobOperator.enabled (ne (toString .Values.omjobOperator.installCRDs) "false") }}
 {{ .Files.Get "files/omjob-operator/omjob-crd.yaml" }}
 {{- end }}

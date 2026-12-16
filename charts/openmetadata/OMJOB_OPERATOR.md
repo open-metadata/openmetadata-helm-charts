@@ -154,6 +154,19 @@ namespace. To install with namespace rights only:
 
    Repeat this on chart upgrades, since a new version can change the CRDs.
 
+   The chart creates a `Role` that grants the operator access to OMJobs and CronOMJobs, and
+   Kubernetes only lets the installer grant permissions it holds itself. The built-in `admin`
+   role does not cover these custom resources, so the cluster admin also grants them to the
+   identity that runs `helm`, in each namespace listed in `watchNamespaces`:
+
+   ```bash
+   kubectl -n <namespace> create role omjob-installer \
+     --verb=get,list,watch,create,update,patch,delete \
+     --resource=omjobs.pipelines.openmetadata.org,omjobs.pipelines.openmetadata.org/status,cronomjobs.pipelines.openmetadata.org,cronomjobs.pipelines.openmetadata.org/status
+   kubectl -n <namespace> create rolebinding omjob-installer --role=omjob-installer \
+     --user=<installer>   # or --group / --serviceaccount=<namespace>:<name>
+   ```
+
 2. Install the chart with the CRDs skipped and the operator limited to the namespaces it should
    watch (comma-separated):
 
@@ -168,8 +181,8 @@ namespace. To install with namespace rights only:
    The operator then gets a namespaced `Role` and `RoleBinding` in each listed namespace instead
    of cluster-wide RBAC.
 
-`installCRDs: false` on a release that already installed the CRDs makes Helm delete them on the
-next upgrade, and Kubernetes then deletes every OMJob and CronOMJob in the cluster. To hand an
+Setting `installCRDs: false` on a release that already installed the CRDs makes Helm delete them
+on the next upgrade, and Kubernetes then deletes every OMJob and CronOMJob in the cluster. To hand an
 existing release's CRDs over to separate management, first stop Helm from deleting them:
 
 ```bash
