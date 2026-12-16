@@ -254,7 +254,7 @@ openmetadata:
         authRolesMapping: ""
         authReassignRoles: []
         # Possible values are CustomTrustStore, HostName, JVMDefault, TrustAll
-        truststoreConfigType: JVMDefault
+        truststoreConfigType: TrustAll
         trustStoreConfig:
           customTrustManagerConfig:
             trustStoreFilePath: ""
